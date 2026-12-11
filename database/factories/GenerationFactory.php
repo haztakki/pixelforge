@@ -35,9 +35,9 @@ final class GenerationFactory extends Factory
 
     public function held(): static
     {
-        return $this->state(fn () => ['hold_in_nanodollars' => 90_000_000])
+        return $this->state(fn (array $attributes) => ['hold_in_nanodollars' => $attributes['estimate_max_in_nanodollars']])
             ->afterCreating(function (Generation $generation) {
-                $generation->user->increment('held_in_nanodollars', $generation->hold_in_nanodollars);
+                $generation->user?->increment('held_in_nanodollars', $generation->hold_in_nanodollars);
             });
     }
 
@@ -52,10 +52,12 @@ final class GenerationFactory extends Factory
 
     public function succeeded(int $providerCostInNanodollars, CarbonImmutable $completedAt): static
     {
-        return $this->accepted(GenerationStatus::Succeeded)->state(fn () => [
-            'provider_cost_in_nanodollars' => $providerCostInNanodollars,
-            'charge_in_nanodollars' => Money::withMarkup($providerCostInNanodollars, 25),
-            'completed_at' => $completedAt,
-        ]);
+        return $this
+            ->accepted(GenerationStatus::Succeeded)
+            ->state(fn () => [
+                'provider_cost_in_nanodollars' => $providerCostInNanodollars,
+                'charge_in_nanodollars' => Money::withMarkup($providerCostInNanodollars, config()->integer('billing.markup_in_percent')),
+                'completed_at' => $completedAt,
+            ]);
     }
 }
