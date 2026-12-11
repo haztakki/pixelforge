@@ -11,3 +11,7 @@ parameters:
         - routes/
 
     level: 7
+    checkMissingCallableSignature: true
+    checkTooWideReturnTypesInProtectedAndPublicMethods: true
+    checkUninitializedProperties: true
+    reportAnyTypeWideningInVarTag: true

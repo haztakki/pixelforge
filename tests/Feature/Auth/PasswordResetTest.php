@@ -1,95 +1,86 @@
 <?php
 
-namespace Tests\Feature\Auth;
+declare(strict_types=1);
 
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
-use Tests\TestCase;
 
-class PasswordResetTest extends TestCase
-{
-    use RefreshDatabase;
+beforeEach(function () {
+    $this->skipUnlessFortifyHas(Features::resetPasswords());
+});
 
-    protected function setUp(): void
-    {
-        parent::setUp();
+it('renders the reset password link screen', function () {
+    $this
+        ->get(route('password.request'))
+        ->assertOk();
+});
 
-        $this->skipUnlessFortifyHas(Features::resetPasswords());
-    }
+it('sends a reset password link', function () {
+    Notification::fake();
 
-    public function test_reset_password_link_screen_can_be_rendered()
-    {
-        $response = $this->get(route('password.request'));
+    $user = User::factory()
 
-        $response->assertOk();
-    }
+        ->create();
 
-    public function test_reset_password_link_can_be_requested()
-    {
-        Notification::fake();
+    $this->post(route('password.email'), ['email' => $user->email]);
 
-        $user = User::factory()->create();
+    Notification::assertSentTo($user, ResetPassword::class);
+});
 
-        $this->post(route('password.email'), ['email' => $user->email]);
+it('renders the reset password screen', function () {
+    Notification::fake();
 
-        Notification::assertSentTo($user, ResetPassword::class);
-    }
+    $user = User::factory()
 
-    public function test_reset_password_screen_can_be_rendered()
-    {
-        Notification::fake();
+        ->create();
 
-        $user = User::factory()->create();
+    $this->post(route('password.email'), ['email' => $user->email]);
 
-        $this->post(route('password.email'), ['email' => $user->email]);
+    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) {
+        $this
+            ->get(route('password.reset', $notification->token))
+            ->assertOk();
 
-        Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
-            $response = $this->get(route('password.reset', $notification->token));
+        return true;
+    });
+});
 
-            $response->assertOk();
+it('resets the password with a valid token', function () {
+    Notification::fake();
 
-            return true;
-        });
-    }
+    $user = User::factory()
 
-    public function test_password_can_be_reset_with_valid_token()
-    {
-        Notification::fake();
+        ->create();
 
-        $user = User::factory()->create();
+    $this->post(route('password.email'), ['email' => $user->email]);
 
-        $this->post(route('password.email'), ['email' => $user->email]);
-
-        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
-            $response = $this->post(route('password.update'), [
+    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
+        $this
+            ->post(route('password.update'), [
                 'token' => $notification->token,
                 'email' => $user->email,
                 'password' => 'password',
                 'password_confirmation' => 'password',
-            ]);
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('login'));
 
-            $response
-                ->assertSessionHasNoErrors()
-                ->assertRedirect(route('login'));
+        return true;
+    });
+});
 
-            return true;
-        });
-    }
+it('does not reset the password with an invalid token', function () {
+    $user = User::factory()
+        ->create();
 
-    public function test_password_cannot_be_reset_with_invalid_token(): void
-    {
-        $user = User::factory()->create();
-
-        $response = $this->post(route('password.update'), [
+    $this
+        ->post(route('password.update'), [
             'token' => 'invalid-token',
             'email' => $user->email,
             'password' => 'newpassword123',
             'password_confirmation' => 'newpassword123',
-        ]);
-
-        $response->assertSessionHasErrors('email');
-    }
-}
+        ])
+        ->assertSessionHasErrors('email');
+});
