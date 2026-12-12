@@ -1,0 +1,118 @@
+service: pixelforge
+image: pixelforge
+
+servers:
+    web:
+        hosts:
+            # guppi server:create keeps this pointing at the server.
+            - 2.29.152.18
+        env:
+            clear:
+                # https://serversideup.net/open-source/docker-php/docs/laravel/laravel-automations
+                # Runs migrations, storage:link and Laravel's caches on start.
+                AUTORUN_ENABLED: true
+    # Submits generations to Pixelforge and copies finished images to the
+    # bucket. Each job sets its own retries, so the worker doesn't.
+    queue:
+        hosts:
+            - 2.29.152.18
+        cmd: php /var/www/html/artisan queue:work --max-time=3600
+        # The image's own health check looks for nginx, which this role
+        # doesn't run, so check for the queue worker instead.
+        options:
+            health-cmd: healthcheck-queue
+        env:
+            clear:
+                AUTORUN_ENABLED: false
+    # Runs generations:reconcile every minute, which picks up generations
+    # whose webhook never came, and prunes old webhook events.
+    scheduler:
+        hosts:
+            - 2.29.152.18
+        cmd: php /var/www/html/artisan schedule:work
+        options:
+            health-cmd: healthcheck-schedule
+        env:
+            clear:
+                AUTORUN_ENABLED: false
+
+# Migrations run before the web container answers /up.
+deploy_timeout: 120
+
+ssh:
+    user: guppi
+
+proxy:
+    ssl: true
+    hosts:
+        - pixelforge.haztakki.fi
+    app_port: 8080
+    # Keep Cloudflare's X-Forwarded-For, so Laravel sees the visitor's address.
+    forward_headers: true
+    healthcheck:
+        path: /up
+
+# Kamal runs this registry on your machine and sends the image
+# to the server over SSH, so no registry account is needed.
+registry:
+    server: localhost:5555
+
+builder:
+    arch: amd64
+    context: .
+
+env:
+    clear:
+        APP_NAME: Hazforge Studio
+        APP_ENV: production
+        APP_DEBUG: false
+        APP_URL: https://pixelforge.haztakki.fi
+        PHP_OPCACHE_ENABLE: 1
+        # Left to Laravel's trusted proxies. The image's default, cloudflare,
+        # makes nginx replace the visitor's address first, so Laravel
+        # no longer sees Kamal's proxy and builds http:// links.
+        TRUSTED_PROXY: 'off'
+        # Kamal's proxy, on Docker's network. Cloudflare's addresses are
+        # trusted in code, see App\Support\CloudflareIps.
+        TRUSTED_PROXIES: 172.16.0.0/12
+        SESSION_SECURE_COOKIE: true
+        LOG_CHANNEL: stderr
+        LOG_LEVEL: info
+        # No email is sent yet, so password reset emails go to the log.
+        MAIL_MAILER: log
+        DB_CONNECTION: pgsql
+        DB_HOST: pixelforge-postgres
+        DB_PORT: 5432
+        DB_DATABASE: pixelforge
+        DB_USERNAME: pixelforge
+        # Finished images, copied from Pixelforge's links before they expire.
+        GENERATION_IMAGE_STORAGE_DISK: s3
+        AWS_ENDPOINT: https://nbg1.your-objectstorage.com
+        AWS_DEFAULT_REGION: nbg1
+        AWS_BUCKET: pixelforge-images
+        AWS_USE_PATH_STYLE_ENDPOINT: false
+    secret:
+        - APP_KEY
+        - DB_PASSWORD
+        - PIXELFORGE_API_KEY
+        - PIXELFORGE_WEBHOOK_SIGNING_SECRET
+        - AWS_ACCESS_KEY_ID
+        - AWS_SECRET_ACCESS_KEY
+
+accessories:
+    postgres:
+        image: postgres:18
+        host: 2.29.152.18
+        # The app reaches it on Kamal's network as pixelforge-postgres.
+        # This port listens only on the server, for TablePlus over SSH.
+        port: '127.0.0.1:5432:5432'
+        env:
+            clear:
+                POSTGRES_DB: pixelforge
+                POSTGRES_USER: pixelforge
+            secret:
+                - POSTGRES_PASSWORD
+        volumes:
+            # Postgres 18 keeps its data in a folder named after its version
+            # inside this one, so a later upgrade can sit beside it.
+            - pixelforge-postgres:/var/lib/postgresql

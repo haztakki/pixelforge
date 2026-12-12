@@ -1,0 +1,41 @@
+.env*
+*.pem
+*.key
+.git
+.github
+.guppi
+.kamal
+.idea
+.vscode
+node_modules
+guppi.yml
+config/deploy*.yml
+Dockerfile
+.dockerignore
+
+# Rebuilt in the image.
+vendor
+public/build
+public/hot
+public/storage
+bootstrap/cache/*.php
+bootstrap/ssr
+resources/js/actions
+resources/js/routes
+resources/js/wayfinder
+
+# Local files and caches.
+storage/app/private/*
+storage/app/public/*
+storage/framework/cache/data
+storage/framework/sessions/*
+storage/framework/testing
+storage/framework/views/*
+storage/logs/*
+!storage/**/.gitignore
+
+# Not needed to run the app.
+.claude
+.junie
+docs
+tests

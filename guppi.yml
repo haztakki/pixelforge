@@ -1,0 +1,22 @@
+name: pixelforge
+default: production
+environments:
+    production:
+        protected: true
+        branch: main
+server:
+    name: haztakki-solutions
+    user: guppi
+    location: hel1
+    type: cx33
+    ssh_keys:
+        - haz-ubuntu
+    firewall: haztakki-solutions
+    ssh_from:
+        - 82.13.181.112/32
+    address: 2.29.152.18
+laravel:
+    role: web
+accounts:
+    hetzner: haztakki
+    cloudflare: haztakki

@@ -97,7 +97,8 @@ return [
     |
     */
 
-    // The reverse proxy in front of the app, so request URLs, schemes, and IPs are the client's.
+    // The reverse proxies in front of the app, comma separated, so request URLs, schemes, and IPs are the visitor's.
+    // Cloudflare's addresses are always trusted, see App\Support\CloudflareIps.
     'trusted_proxies' => env('TRUSTED_PROXIES', '127.0.0.1'),
 
     'cipher' => 'AES-256-CBC',

@@ -8,6 +8,7 @@ use App\Models\Generation;
 use App\Models\LedgerEntry;
 use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Support\CloudflareIps;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -30,7 +31,10 @@ final class AppServiceProvider extends ServiceProvider
         $this->configureModels();
         $this->configureRateLimiting();
 
-        TrustProxies::at(config()->string('app.trusted_proxies'));
+        TrustProxies::at([
+            ...CloudflareIps::all(),
+            ...explode(',', config()->string('app.trusted_proxies')),
+        ]);
 
         JsonResource::withoutWrapping();
 
