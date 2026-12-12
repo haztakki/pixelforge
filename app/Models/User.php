@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Http\Resources\UserResource;
 use App\Models\Concerns\LocksForUpdate;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\UseResource;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -36,6 +39,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property-read Collection<int, LedgerEntry> $ledgerEntries
  */
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[UseResource(UserResource::class)]
 final class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -46,11 +50,7 @@ final class User extends Authenticatable implements PasskeyUser
     use PasskeyAuthenticatable;
     use TwoFactorAuthenticatable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    /** @return array<string, string> */
     protected function casts(): array
     {
         return [
@@ -71,6 +71,13 @@ final class User extends Authenticatable implements PasskeyUser
     public function canAfford(int $amountInNanodollars): bool
     {
         return $this->availableInNanodollars() >= $amountInNanodollars;
+    }
+
+    public function purchasedSinceInNanodollars(CarbonInterface $since): int
+    {
+        return (int) $this->ledgerEntries()
+            ->purchasedSince($since)
+            ->sum('amount_in_nanodollars');
     }
 
     /** @return HasMany<Generation, $this> */

@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\LedgerEntryType;
 use App\Http\Resources\LedgerEntryResource;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseResource;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,6 +55,15 @@ final class LedgerEntry extends Model
     #[Scope]
     protected function recent(Builder $query): void
     {
-        $query->latest('id')->limit(self::RECENT_LIMIT);
+        $query->latest('id')
+            ->limit(self::RECENT_LIMIT);
+    }
+
+    /** @param Builder<self> $query */
+    #[Scope]
+    protected function purchasedSince(Builder $query, CarbonInterface $since): void
+    {
+        $query->where('type', LedgerEntryType::Purchase)
+            ->where('created_at', '>=', $since);
     }
 }

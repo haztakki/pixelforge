@@ -9,34 +9,35 @@ use App\Models\LedgerEntry;
 use App\Models\User;
 use App\Models\WebhookEvent;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
 final class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         $this->configureDefaults();
         $this->configureModels();
+        $this->configureRateLimiting();
+
+        TrustProxies::at(config()->string('app.trusted_proxies'));
 
         JsonResource::withoutWrapping();
 
         Gate::define('view-admin-report', fn (User $user): bool => $user->is_admin);
     }
 
-    /**
-     * Configure default behaviors for production-ready applications.
-     */
-    protected function configureDefaults(): void
+    private function configureDefaults(): void
     {
         Date::use(CarbonImmutable::class);
 
@@ -53,6 +54,13 @@ final class AppServiceProvider extends ServiceProvider
                 ->uncompromised()
             : null,
         );
+    }
+
+    private function configureRateLimiting(): void
+    {
+        foreach (config()->array('pixelforge.requests_per_minute') as $name => $requestsPerMinute) {
+            RateLimiter::for($name, fn (Request $request): Limit => Limit::perMinute($requestsPerMinute)->by($request->user()?->id));
+        }
     }
 
     private function configureModels(): void

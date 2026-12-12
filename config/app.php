@@ -97,6 +97,9 @@ return [
     |
     */
 
+    // The reverse proxy in front of the app, so request URLs, schemes, and IPs are the client's.
+    'trusted_proxies' => env('TRUSTED_PROXIES', '127.0.0.1'),
+
     'cipher' => 'AES-256-CBC',
 
     'key' => env('APP_KEY'),

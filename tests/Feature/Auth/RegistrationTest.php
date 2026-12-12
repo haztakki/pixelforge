@@ -2,40 +2,44 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Auth;
-
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Features;
-use Tests\TestCase;
 
-final class RegistrationTest extends TestCase
-{
-    use RefreshDatabase;
+beforeEach(function () {
+    $this->skipUnlessFortifyHas(Features::registration());
+});
 
-    protected function setUp(): void
-    {
-        parent::setUp();
+it('renders the registration screen', function () {
+    $this
+        ->get(route('register'))
+        ->assertOk();
+});
 
-        $this->skipUnlessFortifyHas(Features::registration());
-    }
-
-    public function test_registration_screen_can_be_rendered()
-    {
-        $response = $this->get(route('register'));
-
-        $response->assertOk();
-    }
-
-    public function test_new_users_can_register()
-    {
-        $response = $this->post(route('register.store'), [
+it('registers new users', function () {
+    $this
+        ->post(route('register.store'), [
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+        ])
+        ->assertRedirect(route('dashboard', absolute: false));
+
+    $this->assertAuthenticated();
+});
+
+it('limits how many accounts one network can create', function () {
+    config(['pixelforge.registrations_per_hour' => 1]);
+
+    foreach (['first@example.com', 'second@example.com'] as $email) {
+        $this->post(route('register.store'), [
+            'name' => 'Test User',
+            'email' => $email,
+            'password' => 'password',
+            'password_confirmation' => 'password',
         ]);
 
-        $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        auth()->logout();
     }
-}
+
+    $this->assertDatabaseMissing('users', ['email' => 'second@example.com']);
+});
