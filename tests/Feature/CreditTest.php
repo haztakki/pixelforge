@@ -87,3 +87,20 @@ it('limits how often a user can buy credits', function () {
         ->post(route('credits.store'), ['amount_in_dollars' => 7])
         ->assertTooManyRequests();
 });
+
+it('says so in a toast when the page asks too often', function () {
+    $user = User::factory()
+        ->create();
+
+    Collection::times(5, fn () => $this
+        ->actingAs($user)
+        ->post(route('credits.store'), ['amount_in_dollars' => 7]));
+
+    $this
+        ->actingAs($user)
+        ->from(route('credits.index'))
+        ->withHeader('X-Inertia', 'true')
+        ->post(route('credits.store'), ['amount_in_dollars' => 7])
+        ->assertRedirect(route('credits.index'))
+        ->assertInertiaFlash('toast.type', 'error');
+});
