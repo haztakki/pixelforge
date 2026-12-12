@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     /*
@@ -14,6 +16,8 @@ return [
     */
 
     'default' => env('FILESYSTEM_DISK', 'local'),
+
+    'generation_image_storage_disk' => env('GENERATION_IMAGE_STORAGE_DISK'),
 
     /*
     |--------------------------------------------------------------------------
