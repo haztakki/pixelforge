@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Laravel\Fortify\Features;
 
 return [
@@ -163,6 +165,7 @@ return [
     'features' => [
         Features::registration(),
         Features::resetPasswords(),
+        // Available but not required: User doesn't implement MustVerifyEmail.
         Features::emailVerification(),
         Features::twoFactorAuthentication([
             'confirm' => true,
